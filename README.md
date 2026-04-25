@@ -1,58 +1,282 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Losode Multivendor E-commerce API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+RESTful backend API for a multi-vendor product and inventory system built with Laravel.
 
-## About Laravel
+## Tech Stack
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- PHP 8.x
+- Laravel 13
+- Laravel Sanctum (token authentication)
+- Pest (feature tests)
+- MySQL (default DB in Docker setup)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Implemented Requirements
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+### 1. Authentication
+- Vendor register
+- Vendor login
+- Vendor logout
+- Sanctum personal access tokens
 
-## Learning Laravel
+### 2. Vendor Product Management
+- Create product
+- Update own product
+- Delete own product
+- View own products
+- Product fields: `id`, `name`, `description`, `price`, `stock_quantity`, `status`
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+### 3. Public Product Access
+- List active products
+- View single active product
+- Search active products by name
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### 4. Inventory Management
+- Stock adjustment on update (`stock_adjustment`)
+- Prevent stock below zero
+- Concurrency-safe updates using transactions + row locks
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+### 5. Order Simulation
+- Guest/mock user can place order
+- Stock reduced when order is placed
+- Reject insufficient stock
+- Atomic operation via transaction + row lock
 
-## Agentic Development
+### 6. Database Design
+- Tables: `vendors`, `products`, `orders`
+- Normalized relationships
+- Foreign key constraints and indexes
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### 7. API Standards
+- RESTful routes and verbs
+- Proper status codes (`200`, `201`, `204`, `401`, `403`, `404`, `422`)
+- Consistent JSON format for success and API errors
 
+## Bonus Implemented
+
+- Caching on public product listing
+- Pagination on product listing endpoints
+- Feature tests
+- Service/Repository pattern
+- Dockerized application
+
+## Architecture (Service/Repository Pattern)
+
+Business logic and data access are separated:
+
+- Services
+  - `app/Services/InventoryService.php`
+  - `app/Services/OrderPlacementService.php`
+- Repositories
+  - `app/Repositories/Contracts/ProductRepositoryInterface.php`
+  - `app/Repositories/Contracts/OrderRepositoryInterface.php`
+  - `app/Repositories/EloquentProductRepository.php`
+  - `app/Repositories/EloquentOrderRepository.php`
+- Bindings
+  - `app/Providers/AppServiceProvider.php`
+
+Controllers orchestrate requests/responses, services handle business rules, repositories handle DB access.
+
+## Local Setup
+
+1. Install dependencies:
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+2. Configure environment:
+```bash
+cp .env.example .env
+php artisan key:generate
+```
 
-## Contributing
+3. Configure DB in `.env`, then run:
+```bash
+php artisan migrate --seed
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+4. Run application:
+```bash
+php artisan serve
+```
 
-## Code of Conduct
+5. Run tests:
+```bash
+php artisan test --compact
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Docker Setup
 
-## Security Vulnerabilities
+Files:
+- `Dockerfile`
+- `docker-compose.yml`
+- `.dockerignore`
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Run:
+```bash
+docker compose up --build -d
+```
 
-## License
+Run migrations and seed inside container:
+```bash
+docker compose exec app php artisan key:generate
+docker compose exec app php artisan migrate --seed --force
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+API is available at:
+- `http://localhost:8000`
+
+MySQL is available at:
+- host `127.0.0.1`, port `3307`
+- database `losode`
+- user `losode`
+- password `secret`
+
+## Seed Data
+
+`DatabaseSeeder` calls `VendorProductSeeder`, which creates:
+- at least 2 vendors
+- 5-10 products per vendor
+
+Validation test coverage for this seeding rule:
+- `tests/Feature/VendorProductSeederTest.php`
+
+## API Documentation
+
+Base URL: `/api`
+
+### Response Format
+
+Success:
+```json
+{
+  "success": true,
+  "message": "Human-readable message",
+  "data": {}
+}
+```
+
+Validation error:
+```json
+{
+  "success": false,
+  "message": "Validation failed.",
+  "errors": {}
+}
+```
+
+### Authentication
+
+1. `POST /api/vendor/register`
+```json
+{
+  "name": "Vendor One",
+  "email": "vendor@example.com",
+  "password": "password123",
+  "password_confirmation": "password123",
+  "device_name": "web"
+}
+```
+
+2. `POST /api/vendor/login`
+```json
+{
+  "email": "vendor@example.com",
+  "password": "password123",
+  "device_name": "web"
+}
+```
+
+3. `POST /api/vendor/logout` (Bearer token required)
+
+### Vendor Products (Bearer token required)
+
+1. `GET /api/vendor/products?per_page=15`
+2. `POST /api/vendor/products`
+```json
+{
+  "name": "Running Shoes",
+  "description": "Lightweight shoes",
+  "price": 120.75,
+  "stock_quantity": 10,
+  "status": "active"
+}
+```
+3. `GET /api/vendor/products/{product}`
+4. `PATCH /api/vendor/products/{product}`
+```json
+{
+  "stock_adjustment": -2
+}
+```
+5. `DELETE /api/vendor/products/{product}`
+
+### Public Products
+
+1. `GET /api/products?search=shirt&per_page=15`
+2. `GET /api/products/{product}`
+
+### Orders
+
+1. `POST /api/orders`
+```json
+{
+  "product_id": 1,
+  "quantity": 2,
+  "customer_name": "Jane Doe",
+  "customer_email": "jane@example.com"
+}
+```
+
+## Design Decisions and Assumptions
+
+### Design Decisions
+
+1. Separate vendor authentication model:
+- `vendors` table/model is used instead of the default `users` model for API vendor auth.
+
+2. Clean architecture and maintainability:
+- Controllers remain thin.
+- Business rules are in services (`InventoryService`, `OrderPlacementService`).
+- Data access is behind repository interfaces and implementations.
+
+3. Data integrity under concurrency:
+- Stock-changing operations use `DB::transaction(...)` + `lockForUpdate()`.
+
+4. Historical pricing integrity:
+- Orders persist `unit_price` and `total_price` snapshots.
+
+5. Public catalog behavior:
+- Only active products are publicly visible.
+- Product listings use cache with version-based invalidation on vendor writes.
+
+### Assumptions
+
+1. Orders are guest-capable by design (no customer auth required in this assessment scope).
+2. Product `status` domain is strictly `active` or `inactive`.
+3. API versioning is intentionally omitted in URL path (`/api/...`) for this project.
+
+### Edge Cases and Failure Handling Implemented
+
+1. Invalid credentials -> `401 Unauthorized`.
+2. Unauthorized vendor access to another vendor’s product -> `404 Not Found`.
+3. Negative stock transitions blocked -> `422 Unprocessable Entity`.
+4. Inactive product order attempts blocked -> `422 Unprocessable Entity`.
+5. Insufficient stock order attempts blocked -> `422 Unprocessable Entity`.
+6. API exceptions for validation/auth/not-found are returned as consistent JSON.
+
+## Submission Checklist
+
+- Code implements all required assessment features
+- README includes setup, API docs, and design decisions
+- Test suite passes:
+```bash
+php artisan test --compact
+```
+
+To publish to a public GitHub repository:
+```bash
+git add .
+git commit -m "Implement multivendor ecommerce API assessment"
+git remote add origin <your-public-repo-url>
+git push -u origin <branch-name>
+```
